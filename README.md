@@ -6,6 +6,8 @@ Built with Python 3.12, FastAPI, psycopg 3 and PostgreSQL 16, using raw SQL so t
 
 Design notes: [docs/schema.md](docs/schema.md) (nouns, cardinality, ER diagram, constraints, indexes). Isolation lab: [docs/isolation.md](docs/isolation.md).
 
+Demo video (about 5 minutes): https://drive.google.com/file/d/1aOle6_9F4AgJrycRtRCZU28foqPsGBUK/view?usp=drive_link. It shows one transfer, one retry, one held transfer, one reconciliation run, and one statement question. The script is [scripts/demo.py](scripts/demo.py).
+
 ## Run it
 
 ```bash
@@ -58,7 +60,7 @@ These are results from runs on this machine (Docker Desktop, Postgres 16).
 
 Also measured on a separate 1,000,000-line database (see Performance): the seed of 500,000 transfers (1,000,000 lines) took 850 seconds and reconciled to **ok**. Stampede, rerun at this scale: **20 of 20 passed**.
 
-Not verified: a live LLM call (no API key here; the Q&A and flag explanations are tested with `MockLLM`), a run of the GitHub Actions workflow, and the 5-minute demo video (`python -m scripts.demo --pause` is the script to record).
+Not verified: the nightly flag explanations against the real model (the statement Q&A was checked against it through the demo; the automated tests use `MockLLM`), and the GitHub Actions run on the latest commit.
 
 ## API
 
