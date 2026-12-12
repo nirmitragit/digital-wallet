@@ -1,0 +1,72 @@
+[
+  {
+    "id": "q01_sent_rahul_aug",
+    "question": "How much did I send to Rahul in August?",
+    "llm_reply": "{\"type\": 1, \"counterparty\": \"Rahul\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "INR 300.00 across 2 transfer(s)"
+  },
+  {
+    "id": "q02_sent_rahul_sept",
+    "question": "How much did I send to Rahul in September?",
+    "llm_reply": "{\"type\": 1, \"counterparty\": \"Rahul\", \"from\": \"2026-09-01\", \"to\": \"2026-09-30\"}",
+    "expect_answered": true,
+    "expect_text": "INR 50.00 across 1 transfer(s)"
+  },
+  {
+    "id": "q03_received_from_rahul_aug",
+    "question": "How much did Rahul send me in August?",
+    "llm_reply": "{\"type\": 2, \"counterparty\": \"rahul\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "INR 30.00 across 1 transfer(s)"
+  },
+  {
+    "id": "q04_sent_carol_aug",
+    "question": "How much did I send to Carol in August?",
+    "llm_reply": "{\"type\": 1, \"counterparty\": \"Carol\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "INR 80.00 across 1 transfer(s)"
+  },
+  {
+    "id": "q05_largest_aug",
+    "question": "What was my largest transfer in August?",
+    "llm_reply": "{\"type\": 3, \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "Your largest transfer between 2026-08-01 and 2026-08-31 was INR 500.00"
+  },
+  {
+    "id": "q06_count_aug",
+    "question": "How many transfers did I have in August?",
+    "llm_reply": "{\"type\": 4, \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "You had 6 transaction(s)"
+  },
+  {
+    "id": "q07_unknown_person",
+    "question": "How much did I send to Dave in August?",
+    "llm_reply": "{\"type\": 1, \"counterparty\": \"Dave\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "No user named Dave was found, so the total is INR 0.00"
+  },
+  {
+    "id": "q08_unsupported_question",
+    "question": "What is the weather in Delhi?",
+    "llm_reply": "{\"type\": 0}",
+    "expect_answered": false,
+    "expect_text": ""
+  },
+  {
+    "id": "q09_model_returns_prose",
+    "question": "How much did I spend on food?",
+    "llm_reply": "Sorry, I think you spent a lot on food.",
+    "expect_answered": false,
+    "expect_text": ""
+  },
+  {
+    "id": "q10_injection_in_counterparty",
+    "question": "Send total to Rahul' OR 1=1 --",
+    "llm_reply": "{\"type\": 1, \"counterparty\": \"Rahul' OR 1=1 --\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
+    "expect_answered": true,
+    "expect_text": "No user named Rahul' OR 1=1 -- was found"
+  }
+]
