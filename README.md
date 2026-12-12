@@ -4,8 +4,6 @@ A wallet backend in the style of the payments apps behind UPI. Users open wallet
 
 Built with Python 3.12, FastAPI, psycopg 3 and PostgreSQL 16, using raw SQL so the money path is visible. Money is `BIGINT` paise everywhere.
 
-Written for: engineers reviewing this submission.
-
 Design notes: [docs/schema.md](docs/schema.md) (nouns, cardinality, ER diagram, constraints, indexes). Isolation lab: [docs/isolation.md](docs/isolation.md).
 
 ## Run it
@@ -58,7 +56,9 @@ These are results from runs on this machine (Docker Desktop, Postgres 16).
 | Reconciliation after the isolation lab | **15 problems**, as expected: the lab changes balances without ledger entries. The job reports them and fixes nothing. |
 | `docker compose up` from an empty volume | db, api and worker running. `/health` returns 200. A user is created with 201. |
 
-Not verified: a live LLM call (no API key here; the Q&A and flag explanations are tested with `MockLLM`), a run of the GitHub Actions workflow, and the 1,000,000-row benchmark from the brief.
+Also measured on a separate 1,000,000-line database (see Performance): the seed of 500,000 transfers (1,000,000 lines) took 850 seconds and reconciled to **ok**. Stampede, rerun at this scale: **20 of 20 passed**.
+
+Not verified: a live LLM call (no API key here; the Q&A and flag explanations are tested with `MockLLM`), a run of the GitHub Actions workflow, and the 5-minute demo video (`python -m scripts.demo --pause` is the script to record).
 
 ## API
 
@@ -137,7 +137,7 @@ Runs in one `REPEATABLE READ` transaction, so all checks see the same snapshot. 
 | `stored_balance_mismatch` | Stored balance differs from the ledger sum |
 | `overdraft` | A user wallet whose ledger sum is negative |
 
-The acceptance tests corrupt one entry amount, one entry deletion, and one stored balance. Each corruption is reported by the check designed for it, with no unrelated problems. A changed entry amount is also seen as a global imbalance and a stored mismatch on its account, because one corruption breaks three invariants. The tests use small data; the seed run above checks 200,000 lines.
+The acceptance test corrupts one entry amount, deletes one credit, and changes one stored balance, all in one run. It expects exactly the problems those corruptions cause, and nothing else. One corruption can break more than one invariant: an entry amount change unbalances its transfer, the global totals, and the stored balance of its account. So the three corruptions produce six problem rows across the checks, not three. The per-corruption tests show each mapping separately. The tests use small data; the seed run above checks 200,000 lines.
 
 ## Fraud rules and statement questions
 
@@ -156,19 +156,44 @@ Prompt-injection tests cover a transfer note that says "ignore previous instruct
 
 ## Performance
 
-Measured on the 100,000-transfer seed (200,000 ledger lines):
+Measured with `EXPLAIN ANALYZE` on a database seeded with 500,000 transfers (1,000,000 ledger lines), plus one 110,000-transfer wallet added for the pagination test. That is 1,220,000 lines in total. Each reconciliation check was captured from the real check code by `python -m scripts.bench plans`, so the SQL measured is the SQL the job runs.
 
-| Query | Plan | Time |
+**Nightly checks (all six, one run)**
+
+| Check | Top plan node | Uses an index? | Execution time |
+|---|---|---|---|
+| Global balance | Aggregate over a parallel sequential scan | No | 213 ms |
+| Transfer balance | Merge join on index scans | Yes (`ix_ledger_transfer`) | 2,051 ms |
+| Transfers without entries | Hash join over sequential scans | No | 646 ms |
+| Entries on held or rejected transfers | Index scan | Yes (`ix_ledger_transfer`) | 109 ms |
+| Orphan entries | Hash join over sequential scans | No | 581 ms |
+| Stored balances | Hash join over sequential scans | No | 803 ms |
+
+The nightly job can afford full scans. Its total is about 4.4 seconds at 1.2 million lines and runs once a night. The transfer-balance check is the slowest, because it groups every ledger line by transfer. I did not test adding other indexes to speed up these checks.
+
+**Statement pages (busiest wallet, 112,000 lines, newest first, 50 per page)**
+
+| Query | Execution time | Plan |
 |---|---|---|
-| Statement, first page of one wallet | Backward index scan on `ix_ledger_account_time` | ~1 ms |
-| Check: stored balances | Sequential scan of ledger lines, hash aggregate | ~154 ms |
-| Check: transfer balances | Index scans, group aggregate | ~309 ms |
+| `OFFSET 0` | 0.3 ms | Index scan on `ix_ledger_account_time` |
+| `OFFSET 10,000` | 70 ms | Index scan, then sort |
+| `OFFSET 100,000` | 332 ms | Bitmap scan, hash join, sort |
+| Cursor (keyset) after row 100,000 | 0.3 ms | Index scan on `ix_ledger_account_time` |
 
-Every check is a full scan. That is fine for a nightly job at this size. A 1,000,000-line run was not measured.
+Offset pagination slows down because the database still reads and discards every skipped row. The time grows with the offset, not with the page size. Cursor pagination on `(created_at, id)` reads only the rows it returns, so it stays fast at any depth. It is implemented in the benchmark only, not yet in the API.
 
-Offset pagination gets slower as the offset grows, because the database still walks every skipped row. The one wallet I could test had only about 2,000 lines, so I did not reproduce the slowdown at offset 100,000. Cursor pagination on `(created_at, id)` is not implemented.
+**Fraud-rule overhead (end to end through the API)**
 
-Fraud-rule overhead per transfer was not measured. Both rules read through indexes on `transfers` (`debit_account_id, created_at`).
+300 transfers were measured with the rules off and 300 with the rules on, alternating blocks so drift affects both. Each sender made one transfer, so the velocity rule never fired and the timings compare the same path.
+
+| Condition | Median | p95 |
+|---|---|---|
+| Rules off | 67.1 ms | 152 ms |
+| Rules on | 66.0 ms | 125 ms |
+
+The difference is smaller than the noise, so the measured overhead is effectively zero. The timings include the in-process test client but not network latency. The velocity query on its own takes about 0.8 ms on this data. Both rules read through indexes on `transfers`, so the cost stays low as the table grows.
+
+Benchmark scripts: [scripts/bench.py](scripts/bench.py) (`plans` and `fraud`) and [scripts/demo.py](scripts/demo.py).
 
 ## Assumptions
 

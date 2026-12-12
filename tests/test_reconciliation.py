@@ -72,6 +72,38 @@ def test_deleted_credit_is_reported_exactly(client):
     }
 
 
+def test_three_corruptions_in_one_run_are_reported_exactly(client):
+    """The brief's acceptance test: change one entry's amount, delete one credit, change one stored balance.
+
+    One corruption can break more than one invariant (an entry change unbalances its transfer, the global
+    totals, and the stored balance of its account), so the report is the union of what each corruption breaks.
+    Nothing outside that union may appear.
+    """
+    asha, _, asha_w, _ = _seed_transfers(client)
+    cash_in = sql_one("SELECT id FROM accounts WHERE system_code = 'cash_in'")
+    # Corrupt three different transfers so each problem can be traced to exactly one corruption.
+    debit = sql_one("SELECT id, transfer_id FROM ledger_entries "
+                    "WHERE direction = 'debit' AND account_id = %s ORDER BY id LIMIT 1", (asha_w["id"],))
+    credit = sql_one("SELECT id, transfer_id, account_id FROM ledger_entries "
+                     "WHERE direction = 'credit' AND account_id IN (SELECT id FROM accounts WHERE kind = 'user_wallet') "
+                     "ORDER BY id DESC LIMIT 1")
+    _corrupt("UPDATE ledger_entries SET amount_paise = amount_paise + 100 WHERE id = %s", (debit["id"],))
+    _corrupt("DELETE FROM ledger_entries WHERE id = %s", (credit["id"],))
+    sql("UPDATE accounts SET balance_paise = balance_paise + 1 WHERE id = %s", (cash_in["id"],))
+    assert debit["transfer_id"] != credit["transfer_id"]
+
+    result = run_reconciliation(TEST_URL)
+
+    assert _problems(result) == {
+        ("global_balance", None),
+        ("transfer_unbalanced", debit["transfer_id"]),
+        ("transfer_unbalanced", credit["transfer_id"]),
+        ("stored_balance_mismatch", asha_w["id"]),
+        ("stored_balance_mismatch", credit["account_id"]),
+        ("stored_balance_mismatch", cash_in["id"]),
+    }
+
+
 def test_changed_stored_balance_is_reported_exactly(client):
     _, _, asha_w, _ = _seed_transfers(client)
     sql("UPDATE accounts SET balance_paise = balance_paise + 1 WHERE id = %s", (asha_w["id"],))
