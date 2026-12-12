@@ -21,6 +21,24 @@ def find_users_by_name(conn, name: str) -> list[dict]:
     ).fetchall()
 
 
+def find_counterparties_by_name(conn, wallet_ids: list[int], name: str) -> list[dict]:
+    """Users who share at least one transfer with the given wallets and have this name.
+
+    A statement question names someone the caller has paid or been paid by, so only those people count.
+    Matching every user in the system would make common names ambiguous.
+    """
+    return conn.execute(
+        "SELECT DISTINCT u.id, u.name FROM transfers t "
+        "JOIN accounts a ON a.id = CASE WHEN t.debit_account_id = ANY(%(w)s) "
+        "                               THEN t.credit_account_id ELSE t.debit_account_id END "
+        "JOIN users u ON u.id = a.user_id "
+        "WHERE (t.debit_account_id = ANY(%(w)s) OR t.credit_account_id = ANY(%(w)s)) "
+        "  AND lower(u.name) = lower(%(name)s) "
+        "ORDER BY u.id",
+        {"w": wallet_ids, "name": name.strip()},
+    ).fetchall()
+
+
 def insert_wallet(conn, user_id: int, name: str) -> dict:
     return conn.execute(
         "INSERT INTO accounts (kind, user_id, name) VALUES ('user_wallet', %s, %s) "

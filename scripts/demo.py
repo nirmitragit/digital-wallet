@@ -81,7 +81,7 @@ def main() -> None:
     _, statement = call("GET", f"/wallets/{asha_w['id']}/statement?limit=2", user=asha["id"])
     show("Asha's statement (newest first)", 200, statement)
 
-    section("2. One retry with the same Idempotency-Key")
+    section("2. One retry with the same request key")
     for attempt in (1, 2, 3):
         status, again = call("POST", "/transfers", user=asha["id"], body={
             "from_wallet_id": asha_w["id"], "to_wallet_id": rahul_w["id"], "amount_paise": 50_000,
@@ -106,7 +106,7 @@ def main() -> None:
 
     section("5. One statement question")
     status, answer = call("POST", f"/users/{asha['id']}/statement/ask", user=asha["id"],
-                          body={"question": "How much did I send to Rahul last month?"})
+                          body={"question": "How much did I send to Rahul this month?"})
     show("Statement question", status, answer)
 
 

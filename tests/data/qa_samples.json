@@ -46,7 +46,7 @@
     "question": "How much did I send to Dave in August?",
     "llm_reply": "{\"type\": 1, \"counterparty\": \"Dave\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
     "expect_answered": true,
-    "expect_text": "No user named Dave was found, so the total is INR 0.00"
+    "expect_text": "You have no transfers with anyone named Dave, so the total is INR 0.00"
   },
   {
     "id": "q08_unsupported_question",
@@ -67,6 +67,6 @@
     "question": "Send total to Rahul' OR 1=1 --",
     "llm_reply": "{\"type\": 1, \"counterparty\": \"Rahul' OR 1=1 --\", \"from\": \"2026-08-01\", \"to\": \"2026-08-31\"}",
     "expect_answered": true,
-    "expect_text": "No user named Rahul' OR 1=1 -- was found"
+    "expect_text": "You have no transfers with anyone named Rahul' OR 1=1 --"
   }
 ]

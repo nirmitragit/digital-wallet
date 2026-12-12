@@ -7,7 +7,7 @@ sees any data. The number comes from the database, with the transfer ids it was 
 
 import json
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from app.errors import ServiceUnavailableError
 from app.repositories import accounts as accounts_repo
@@ -83,7 +83,9 @@ def _rupees(paise: int) -> str:
 
 def answer_question(conn, *, user_id: int, question: str, llm) -> tuple[int, dict]:
     try:
-        raw = llm.complete_json(QA_SYSTEM_PROMPT, question)
+        today = datetime.now(timezone.utc).date().isoformat()
+        system = f"{QA_SYSTEM_PROMPT}\nToday's date (UTC) is {today}. Work out relative dates such as 'last month' from it."
+        raw = llm.complete_json(system, question)
     except Exception as exc:  # any provider failure
         raise ServiceUnavailableError("The question could not be answered right now") from exc
 
@@ -96,9 +98,10 @@ def answer_question(conn, *, user_id: int, question: str, llm) -> tuple[int, dic
     period = f"between {spec.start.isoformat()} and {spec.end.isoformat()}"
 
     if spec.qtype in (1, 2):
-        matches = users_repo.find_users_by_name(conn, spec.counterparty)
+        matches = (users_repo.find_counterparties_by_name(conn, own_wallets, spec.counterparty)
+                   if own_wallets else [])
         if not matches:
-            return 200, {"answered": True, "answer": f"No user named {spec.counterparty} was found, so the total is {_rupees(0)} {period}.",
+            return 200, {"answered": True, "answer": f"You have no transfers with anyone named {spec.counterparty}, so the total is {_rupees(0)} {period}.",
                          "amount_paise": 0, "count": 0, "transfer_ids": []}
         if len(matches) > 1:
             return 200, {"answered": False,

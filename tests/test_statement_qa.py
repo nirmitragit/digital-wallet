@@ -111,7 +111,7 @@ def test_llm_sql_injection_in_counterparty_is_treated_as_a_plain_name(client, ll
     body = r.json()
     assert body["amount_paise"] == 0
     assert body["transfer_ids"] == []
-    assert "No user named" in body["answer"]
+    assert "no transfers with anyone named" in body["answer"]
 
 
 def test_parse_rejects_unsafe_or_malformed_specs():
